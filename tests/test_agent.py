@@ -45,3 +45,15 @@ def test_filter_caps_at_three():
     ] * 10
     result = filter_items(items, max_price=200, min_volume=500)
     assert len(result) == 3
+
+
+def test_parse_keywords_fallback_body_type():
+    result = parse_keywords("theme", "简约", "春季", "未知体型")
+    assert set(result.keys()) == {"上装", "下装", "鞋子", "配件"}
+
+
+def test_parse_keywords_handles_none_style():
+    result = parse_keywords("theme", None, "春季", "梨形")
+    assert set(result.keys()) == {"上装", "下装", "鞋子", "配件"}
+    for v in result.values():
+        assert isinstance(v, str)

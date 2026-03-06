@@ -24,6 +24,9 @@ DEFAULT_TEMPLATE: Dict[str, str] = {
 
 
 def parse_keywords(theme: str, style: str, season: str, body_type: str) -> Dict[str, str]:
+    style = style or ""
+    season = season or ""
+    theme = theme or ""
     template = TEMPLATES.get(body_type, DEFAULT_TEMPLATE)
     return {
         cat: kw.format(season=season, style=style, theme=theme)
