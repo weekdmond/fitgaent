@@ -18,40 +18,31 @@ MOCK_RESULT = {
 
 
 @pytest.mark.asyncio
-async def test_select_returns_result():
-    mock_db = AsyncMock()
-    mock_db.__aenter__ = AsyncMock(return_value=mock_db)
-    mock_db.__aexit__ = AsyncMock(return_value=False)
-    mock_db.flush = AsyncMock()
-    mock_db.commit = AsyncMock()
-    mock_db.add = MagicMock()
+async def test_select_returns_result(client, db_session):
+    from models.product_pool import ProductPool
+    from decimal import Decimal
 
-    async def override_get_db():
-        yield mock_db
+    # Pre-insert pool items so the endpoint finds candidates
+    for cat in ["上装", "下装", "鞋子"]:
+        db_session.add(ProductPool(
+            taobao_item_id=f"item_{cat}",
+            title=f"测试{cat}",
+            price=Decimal("89.0"),
+            category=cat,
+            commission_rate="10",
+            commission="8.9",
+            tags={},
+        ))
+    await db_session.commit()
 
-    from database import get_db
-    from main import app
-    app.dependency_overrides[get_db] = override_get_db
-
-    try:
-        with patch("routers.select.get_client") as mock_tb, \
-             patch("routers.select.select_outfit", return_value=MOCK_RESULT):
-            mock_tb.return_value.search_items.return_value = [
-                {"item_id": "1", "volume": 600, "zk_final_price": "89.00",
-                 "commission_rate": "10", "title": "衬衫", "pict_url": "http://a.jpg",
-                 "url": "http://link1", "commission": "8.9"}
-            ]
-
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-                response = await client.post("/api/select", json={
-                    "theme": "梨形身材春季通勤穿搭",
-                    "style": "简约",
-                    "budget": 500,
-                    "season": "春季",
-                    "body_type": "梨形",
-                })
-    finally:
-        app.dependency_overrides.clear()
+    with patch("routers.select.select_outfit", return_value=MOCK_RESULT):
+        response = await client.post("/api/select", json={
+            "theme": "梨形身材春季通勤穿搭",
+            "style": "简约",
+            "budget": 500,
+            "season": "春季",
+            "body_type": "梨形",
+        })
 
     assert response.status_code == 200
     data = response.json()
@@ -65,3 +56,37 @@ async def test_health_endpoint():
         response = await client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.asyncio
+async def test_select_from_pool(client, db_session):
+    from models.product_pool import ProductPool
+    from decimal import Decimal
+    # Pre-insert tagged candidate items
+    for cat in ["上装", "下装", "鞋子"]:
+        db_session.add(ProductPool(
+            taobao_item_id=f"pool_{cat}",
+            title=f"测试{cat}商品",
+            price=Decimal("99.0"),
+            category=cat,
+            commission_rate="10",
+            commission="9.9",
+            tags={"style": ["简约"], "body_type": ["梨形"], "season": ["春季"], "keywords": []},
+        ))
+    await db_session.commit()
+
+    from unittest.mock import patch
+    mock_result = {
+        "theme": "测试", "total_price": 297,
+        "color_palette": ["白色"], "styling_note": "测试搭配",
+        "items": [{"category": "上装", "item_id": "pool_上装", "title": "测试上装商品",
+                   "price": 99.0, "image_url": "", "affiliate_url": "",
+                   "commission": 9.9, "reason": "适合梨形"}]
+    }
+    with patch("routers.select.select_outfit", return_value=mock_result):
+        resp = await client.post("/api/select", json={
+            "theme": "梨形春季简约穿搭", "budget": 500,
+            "style": "简约", "season": "春季", "body_type": "梨形", "provider": "claude"
+        })
+    assert resp.status_code == 200
+    assert "session_id" in resp.json()

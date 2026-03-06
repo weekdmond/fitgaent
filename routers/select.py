@@ -1,20 +1,18 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select as sa_select
 from typing import Optional
 
 from database import get_db
-from api.taobao import get_client
-from agent.keyword_parser import parse_keywords
-from agent.filter import filter_items
 from agent.selector import select_outfit
 from models.session import Session
 from models.item import Item
+from models.product_pool import ProductPool
 
 router = APIRouter(prefix="/api", tags=["select"])
 
 BUDGET_SPLIT = {"上装": 0.35, "下装": 0.35, "鞋子": 0.20, "配件": 0.10}
-CATEGORY_CATS = {"上装": "16", "下装": "1624", "鞋子": "40", "配件": "50022520"}
 
 
 class SelectRequest(BaseModel):
@@ -26,24 +24,39 @@ class SelectRequest(BaseModel):
     provider: str = "claude"
 
 
+def _pool_item_to_candidate(item: ProductPool) -> dict:
+    tags = item.tags or {}
+    return {
+        "item_id": item.taobao_item_id,
+        "title": item.title,
+        "zk_final_price": str(item.price),
+        "pict_url": item.image_url or "",
+        "coupon_click_url": item.affiliate_url or "",
+        "commission_rate": item.commission_rate or "0",
+        "commission": item.commission or "0",
+        "tags": tags,
+    }
+
+
 @router.post("/select")
 async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
-    keywords = parse_keywords(req.theme, req.style, req.season, req.body_type)
-    client = get_client()
-
     candidates = {}
-    for cat, kw in keywords.items():
-        items = client.search_items(kw, cat=CATEGORY_CATS.get(cat, ""), page_size=20)
+    for cat in ["上装", "下装", "鞋子", "配件"]:
         max_price = req.budget * BUDGET_SPLIT[cat]
-        candidates[cat] = filter_items(items, max_price=max_price)
+        q = (
+            sa_select(ProductPool)
+            .where(ProductPool.category == cat)
+            .where(ProductPool.price <= max_price)
+        )
+        result = await db.execute(q)
+        pool_items = result.scalars().all()
+        candidates[cat] = [_pool_item_to_candidate(i) for i in pool_items]
 
-    # Check if we got any products at all
-    total_candidates = sum(len(v) for v in candidates.values())
-    if total_candidates == 0:
-        from fastapi import HTTPException
+    total = sum(len(v) for v in candidates.values())
+    if total == 0:
         raise HTTPException(
             status_code=503,
-            detail="No products found from Taobao API. Check your API credentials and try again."
+            detail="候选品池为空，请先在「选品库」页面从淘宝导入商品。",
         )
 
     try:
@@ -57,7 +70,6 @@ async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
             provider=req.provider,
         )
     except Exception as e:
-        from fastapi import HTTPException
         raise HTTPException(status_code=502, detail=f"AI selection failed: {str(e)}")
 
     session_row = Session(
@@ -87,5 +99,4 @@ async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
         ))
 
     await db.commit()
-
     return {**result, "session_id": session_row.id}
