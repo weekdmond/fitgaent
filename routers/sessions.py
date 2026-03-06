@@ -76,6 +76,11 @@ async def upload_material(
     prompt_id: Optional[int] = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
+    # Verify session exists
+    session = await db.get(Session, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
     data = await file.read()
     ext = file.filename.rsplit(".", 1)[-1] if file.filename and "." in file.filename else "bin"
     object_key = f"materials/{session_id}/{uuid.uuid4()}.{ext}"
