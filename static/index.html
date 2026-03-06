@@ -1,2 +1,376 @@
 <!DOCTYPE html>
-<html><body><h1>FitAgent</h1></body></html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitAgent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+         background: #f5f5f5; color: #222; }
+  nav { background: #fff; border-bottom: 1px solid #e0e0e0; display: flex; gap: 0; }
+  nav button { flex: 1; padding: 14px; border: none; background: none; cursor: pointer;
+               font-size: 14px; color: #666; border-bottom: 3px solid transparent; }
+  nav button.active { color: #000; border-bottom-color: #000; font-weight: 600; }
+  .page { display: none; max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  .page.active { display: block; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; }
+  input, select { width: 100%; padding: 10px 12px; border: 1px solid #ddd;
+                  border-radius: 8px; font-size: 14px; }
+  .btn { padding: 12px 24px; background: #000; color: #fff; border: none;
+         border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .btn:disabled { background: #999; cursor: default; }
+  .btn-outline { background: #fff; color: #000; border: 1px solid #000; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+  .item-card { background: #fff; border-radius: 12px; overflow: hidden;
+               box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .item-card img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #eee; }
+  .item-card .info { padding: 12px; }
+  .item-card .cat { font-size: 11px; color: #888; margin-bottom: 4px; }
+  .item-card .title { font-size: 13px; font-weight: 500; margin-bottom: 6px;
+                      display: -webkit-box; -webkit-line-clamp: 2;
+                      -webkit-box-orient: vertical; overflow: hidden; }
+  .item-card .price { font-size: 16px; font-weight: 700; color: #e53; }
+  .item-card .reason { font-size: 12px; color: #666; margin-top: 6px; }
+  .item-card a { display: block; margin-top: 8px; font-size: 12px; color: #1a73e8; }
+  .loading { text-align: center; padding: 48px; color: #999; }
+  .tag { display: inline-block; background: #f0f0f0; border-radius: 4px;
+         padding: 2px 8px; font-size: 12px; margin: 2px; }
+  .status-badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+  .status-draft { background: #fff3cd; color: #856404; }
+  .status-ready { background: #d4edda; color: #155724; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
+  th { font-weight: 600; color: #555; font-size: 12px; }
+  .error-msg { background: #fff3f3; border: 1px solid #fcc; border-radius: 8px;
+               padding: 12px 16px; color: #c00; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <button class="active" onclick="showPage('select', this)">选品</button>
+  <button onclick="showPage('history', this)">历史</button>
+  <button onclick="showPage('works', this)">作品</button>
+  <button onclick="showPage('skills', this)">Skills</button>
+  <button onclick="showPage('analytics', this)">数据</button>
+</nav>
+
+<!-- 选品页 -->
+<div id="page-select" class="page active">
+  <div class="card">
+    <h2 style="margin-bottom:16px">新建选品</h2>
+    <div class="form-group">
+      <label>穿搭主题</label>
+      <input id="theme" placeholder="例：梨形身材春季通勤穿搭" />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label>风格</label>
+        <select id="style">
+          <option>简约</option><option>休闲</option><option>复古</option><option>甜美</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>季节</label>
+        <select id="season">
+          <option>春季</option><option>夏季</option><option>秋季</option><option>冬季</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>身型</label>
+        <select id="body_type">
+          <option>梨形</option><option>苹果形</option><option>沙漏形</option><option>直筒形</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>预算（元）</label>
+        <input id="budget" type="number" value="500" min="100" max="5000" />
+      </div>
+    </div>
+    <button class="btn" id="btn-select" onclick="doSelect()">开始选品</button>
+  </div>
+  <div id="select-result"></div>
+</div>
+
+<!-- 历史页 -->
+<div id="page-history" class="page">
+  <h2 style="margin-bottom:16px">选品历史</h2>
+  <div id="history-list"><div class="loading">加载中...</div></div>
+</div>
+
+<!-- 作品页 -->
+<div id="page-works" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+    <h2>作品管理</h2>
+  </div>
+  <div id="works-list"><div class="loading">加载中...</div></div>
+</div>
+
+<!-- Skills 页 -->
+<div id="page-skills" class="page">
+  <div class="card">
+    <h2 style="margin-bottom:16px">上传 Skill</h2>
+    <div class="form-group"><label>名称</label><input id="skill-name" placeholder="例：小红书文案生成器 v1.0" /></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label>版本</label><input id="skill-version" placeholder="v1.0" />
+      </div>
+      <div class="form-group">
+        <label>类型</label>
+        <select id="skill-type">
+          <option value="prompt_generator">prompt_generator</option>
+          <option value="copywriter">copywriter</option>
+          <option value="style_analyzer">style_analyzer</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>平台</label>
+        <select id="skill-platform">
+          <option value="general">general</option>
+          <option value="xiaohongshu">小红书</option>
+          <option value="douyin">抖音</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Skill 文件（.md）</label>
+      <input type="file" id="skill-file" accept=".md,.txt" />
+    </div>
+    <button class="btn" onclick="uploadSkill()">上传</button>
+  </div>
+  <div id="skills-list" style="margin-top:16px"></div>
+</div>
+
+<!-- 数据看板页 -->
+<div id="page-analytics" class="page">
+  <h2 style="margin-bottom:16px">数据看板</h2>
+  <div id="analytics-summary"></div>
+</div>
+
+<script>
+// ── 导航 ──
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'history') loadHistory();
+  if (name === 'works') loadWorks();
+  if (name === 'skills') loadSkills();
+  if (name === 'analytics') loadAnalytics();
+}
+
+// ── 共用错误展示 ──
+function showError(containerId, message) {
+  document.getElementById(containerId).innerHTML =
+    '<div class="error-msg">错误：' + message + '</div>';
+}
+
+// ── 选品 ──
+async function doSelect() {
+  const theme = document.getElementById('theme').value.trim();
+  if (!theme) { alert('请填写穿搭主题'); return; }
+
+  const btn = document.getElementById('btn-select');
+  btn.disabled = true; btn.textContent = '选品中...';
+  document.getElementById('select-result').innerHTML =
+    '<div class="loading">正在调用 AI 选品，约 15–30 秒，请稍候...</div>';
+
+  try {
+    const res = await fetch('/api/select', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        theme,
+        style: document.getElementById('style').value,
+        season: document.getElementById('season').value,
+        body_type: document.getElementById('body_type').value,
+        budget: parseInt(document.getElementById('budget').value) || 500,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      showError('select-result', err.detail || res.statusText);
+      return;
+    }
+    const data = await res.json();
+    renderSelectResult(data);
+  } catch (e) {
+    showError('select-result', e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '开始选品';
+  }
+}
+
+function renderSelectResult(data) {
+  const palette = (data.color_palette || []).map(c =>
+    '<span class="tag">' + c + '</span>').join('');
+  document.getElementById('select-result').innerHTML = '<div class="card">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+      '<div>' +
+        '<div style="font-weight:600;font-size:16px">' + data.theme + '</div>' +
+        '<div style="color:#888;font-size:13px;margin-top:4px">总价 ¥' + data.total_price +
+          ' · Session #' + data.session_id + '</div>' +
+      '</div>' +
+      '<div>' + palette + '</div>' +
+    '</div>' +
+    '<div style="color:#555;font-size:14px;margin-bottom:16px">' + (data.styling_note || '') + '</div>' +
+    '<div class="item-grid">' + (data.items || []).map(renderItemCard).join('') + '</div>' +
+    '</div>';
+}
+
+function renderItemCard(item) {
+  return '<div class="item-card">' +
+    '<img src="' + (item.image_url || '') + '" alt="' + (item.title || '') + '" ' +
+      'onerror="this.style.background=\'#eee\';this.style.height=\'200px\'">' +
+    '<div class="info">' +
+      '<div class="cat">' + (item.category || '') + '</div>' +
+      '<div class="title">' + (item.title || '') + '</div>' +
+      '<div class="price">¥' + (item.price || 0) + '</div>' +
+      '<div class="reason">' + (item.reason || '') + '</div>' +
+      (item.affiliate_url ? '<a href="' + item.affiliate_url + '" target="_blank" rel="noopener">推广链接 →</a>' : '') +
+    '</div>' +
+  '</div>';
+}
+
+// ── 历史 ──
+async function loadHistory() {
+  document.getElementById('history-list').innerHTML = '<div class="loading">加载中...</div>';
+  try {
+    const res = await fetch('/api/sessions');
+    const sessions = await res.json();
+    if (!sessions.length) {
+      document.getElementById('history-list').innerHTML = '<div class="card">暂无历史记录</div>';
+      return;
+    }
+    document.getElementById('history-list').innerHTML = sessions.map(s =>
+      '<div class="card" style="cursor:pointer" onclick="toggleSessionDetail(' + s.id + ', this)">' +
+        '<div style="display:flex;justify-content:space-between">' +
+          '<div style="font-weight:500">' + s.theme + '</div>' +
+          '<div style="color:#888;font-size:13px">¥' + (s.total_price || '-') + '</div>' +
+        '</div>' +
+        '<div style="color:#999;font-size:12px;margin-top:4px">' + s.created_at + '</div>' +
+        '<div id="session-detail-' + s.id + '"></div>' +
+      '</div>'
+    ).join('');
+  } catch (e) { showError('history-list', e.message); }
+}
+
+async function toggleSessionDetail(id, el) {
+  const detail = document.getElementById('session-detail-' + id);
+  if (detail.innerHTML) { detail.innerHTML = ''; return; }
+  detail.innerHTML = '<div style="padding:8px;color:#999">加载中...</div>';
+  try {
+    const res = await fetch('/api/sessions/' + id);
+    const data = await res.json();
+    detail.innerHTML = '<div style="margin-top:12px"><div class="item-grid">' +
+      (data.items || []).map(renderItemCard).join('') + '</div></div>';
+  } catch (e) { detail.innerHTML = '<div style="color:red;padding:8px">' + e.message + '</div>'; }
+}
+
+// ── 作品 ──
+async function loadWorks() {
+  document.getElementById('works-list').innerHTML = '<div class="loading">加载中...</div>';
+  try {
+    const res = await fetch('/api/works');
+    const works = await res.json();
+    if (!works.length) {
+      document.getElementById('works-list').innerHTML = '<div class="card">暂无作品</div>';
+      return;
+    }
+    document.getElementById('works-list').innerHTML =
+      '<div class="card"><table><thead><tr>' +
+        '<th>ID</th><th>标题</th><th>平台</th><th>状态</th><th>创建时间</th>' +
+      '</tr></thead><tbody>' +
+      works.map(w =>
+        '<tr>' +
+          '<td>' + w.id + '</td>' +
+          '<td>' + (w.title || '-') + '</td>' +
+          '<td>' + (w.platform || '-') + '</td>' +
+          '<td><span class="status-badge status-' + w.status + '">' + w.status + '</span></td>' +
+          '<td style="color:#999;font-size:12px">' + w.created_at + '</td>' +
+        '</tr>'
+      ).join('') +
+      '</tbody></table></div>';
+  } catch (e) { showError('works-list', e.message); }
+}
+
+// ── Skills ──
+async function uploadSkill() {
+  const file = document.getElementById('skill-file').files[0];
+  const name = document.getElementById('skill-name').value.trim();
+  if (!name) { alert('请填写 Skill 名称'); return; }
+  if (!file) { alert('请选择文件'); return; }
+
+  const form = new FormData();
+  form.append('name', name);
+  form.append('version', document.getElementById('skill-version').value);
+  form.append('type', document.getElementById('skill-type').value);
+  form.append('platform', document.getElementById('skill-platform').value);
+  form.append('file', file);
+
+  try {
+    const res = await fetch('/api/skills', { method: 'POST', body: form });
+    if (!res.ok) { alert('上传失败'); return; }
+    document.getElementById('skill-name').value = '';
+    document.getElementById('skill-version').value = '';
+    document.getElementById('skill-file').value = '';
+    loadSkills();
+  } catch (e) { alert('上传错误：' + e.message); }
+}
+
+async function loadSkills() {
+  try {
+    const res = await fetch('/api/skills');
+    const skills = await res.json();
+    if (!skills.length) {
+      document.getElementById('skills-list').innerHTML = '<div class="card">暂无 Skills</div>';
+      return;
+    }
+    document.getElementById('skills-list').innerHTML = skills.map(s =>
+      '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center">' +
+          '<div style="font-weight:500">' + s.name +
+            (s.version ? ' <span style="color:#999;font-weight:400">' + s.version + '</span>' : '') +
+          '</div>' +
+          '<div>' +
+            (s.type ? '<span class="tag">' + s.type + '</span>' : '') +
+            (s.platform ? '<span class="tag">' + s.platform + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div style="color:#999;font-size:12px;margin-top:4px">' + s.created_at + '</div>' +
+      '</div>'
+    ).join('');
+  } catch (e) { showError('skills-list', e.message); }
+}
+
+// ── 数据看板 ──
+async function loadAnalytics() {
+  document.getElementById('analytics-summary').innerHTML = '<div class="loading">加载中...</div>';
+  try {
+    const res = await fetch('/api/analytics/summary');
+    const data = await res.json();
+    const metrics = [
+      ['总曝光', data.total_views],
+      ['总点赞', data.total_likes],
+      ['总收藏', data.total_saves],
+      ['已追踪作品', data.works_with_data],
+    ];
+    document.getElementById('analytics-summary').innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">' +
+      metrics.map(([label, val]) =>
+        '<div class="card" style="text-align:center">' +
+          '<div style="font-size:28px;font-weight:700">' + (val || 0) + '</div>' +
+          '<div style="color:#888;font-size:13px;margin-top:4px">' + label + '</div>' +
+        '</div>'
+      ).join('') +
+      '</div>';
+  } catch (e) { showError('analytics-summary', e.message); }
+}
+</script>
+</body>
+</html>
