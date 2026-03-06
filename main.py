@@ -3,8 +3,11 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import os
 
+from routers.select import router as select_router
+
 app = FastAPI(title="FitAgent")
 app.mount("/static", StaticFiles(directory="static"), name="static")
+app.include_router(select_router)
 
 
 @app.get("/")
