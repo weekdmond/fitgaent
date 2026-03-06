@@ -19,11 +19,14 @@ class OSSClient:
         self.bucket = oss2.Bucket(auth, endpoint, bucket_name)
 
     def upload_file(self, data: bytes, object_key: str, content_type: str) -> str:
-        self.bucket.put_object(
-            object_key,
-            data,
-            headers={"Content-Type": content_type},
-        )
+        try:
+            self.bucket.put_object(
+                object_key,
+                data,
+                headers={"Content-Type": content_type},
+            )
+        except Exception as e:
+            raise RuntimeError(f"OSS upload failed for key '{object_key}': {e}") from e
         return f"{self.base_url}/{object_key}"
 
 
