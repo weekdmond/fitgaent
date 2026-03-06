@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,6 +9,7 @@ from typing import List, Optional
 from database import get_db
 from api.taobao import get_client
 from models.product_pool import ProductPool
+from agent.tagger import tag_product
 
 router = APIRouter(prefix="/api/pool", tags=["pool"])
 
@@ -97,6 +100,36 @@ async def list_pool(
         }
         for i in items
     ]
+
+
+@router.post("/tag-all")
+async def tag_all_untagged(db: AsyncSession = Depends(get_db)):
+    """批量对所有未打标商品打标签"""
+    result = await db.execute(
+        select(ProductPool).where(ProductPool.tags.is_(None))
+    )
+    items = result.scalars().all()
+    count = 0
+    for item in items:
+        tags = await tag_product(item.title, float(item.price), item.category or "")
+        item.tags = tags
+        item.tagged_at = datetime.now(timezone.utc)
+        count += 1
+    await db.commit()
+    return {"tagged": count}
+
+
+@router.post("/{item_id}/tag")
+async def tag_pool_item(item_id: int, db: AsyncSession = Depends(get_db)):
+    """调用本地 Ollama 对商品打标签"""
+    item = await db.get(ProductPool, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Not found")
+    tags = await tag_product(item.title, float(item.price), item.category or "")
+    item.tags = tags
+    item.tagged_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"id": item.id, "tags": tags}
 
 
 @router.delete("/{item_id}")
