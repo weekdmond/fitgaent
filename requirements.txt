@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+alembic
+anthropic
+oss2
+python-dotenv
+requests
+python-multipart
+pytest
+pytest-asyncio
+httpx
