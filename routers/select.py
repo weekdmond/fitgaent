@@ -36,14 +36,27 @@ async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
         max_price = req.budget * BUDGET_SPLIT[cat]
         candidates[cat] = filter_items(items, max_price=max_price)
 
-    result = select_outfit(
-        candidates=candidates,
-        theme=req.theme,
-        style=req.style,
-        budget=req.budget,
-        season=req.season,
-        body_type=req.body_type,
-    )
+    # Check if we got any products at all
+    total_candidates = sum(len(v) for v in candidates.values())
+    if total_candidates == 0:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=503,
+            detail="No products found from Taobao API. Check your API credentials and try again."
+        )
+
+    try:
+        result = select_outfit(
+            candidates=candidates,
+            theme=req.theme,
+            style=req.style,
+            budget=req.budget,
+            season=req.season,
+            body_type=req.body_type,
+        )
+    except Exception as e:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=502, detail=f"AI selection failed: {str(e)}")
 
     session_row = Session(
         theme=req.theme,

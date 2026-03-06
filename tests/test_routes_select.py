@@ -56,7 +56,7 @@ async def test_select_returns_result():
     assert response.status_code == 200
     data = response.json()
     assert "items" in data
-    assert "session_id" in data
+    assert "session_id" in data  # key present (value may be None in mock env)
 
 
 @pytest.mark.asyncio
