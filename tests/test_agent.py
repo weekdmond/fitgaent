@@ -57,3 +57,35 @@ def test_parse_keywords_handles_none_style():
     assert set(result.keys()) == {"上装", "下装", "鞋子", "配件"}
     for v in result.values():
         assert isinstance(v, str)
+
+
+from unittest.mock import MagicMock, patch
+from agent.selector import select_outfit
+
+
+def test_select_outfit_returns_structured_result():
+    candidates = {
+        "上装": [{"item_id": "1", "title": "衬衫", "zk_final_price": "89", "pict_url": "http://a.jpg", "url": "http://link1", "commission": "8.9", "volume": 1000, "commission_rate": "10"}],
+        "下装": [{"item_id": "2", "title": "阔腿裤", "zk_final_price": "129", "pict_url": "http://b.jpg", "url": "http://link2", "commission": "12.9", "volume": 800, "commission_rate": "10"}],
+        "鞋子": [{"item_id": "3", "title": "小白鞋", "zk_final_price": "79", "pict_url": "http://c.jpg", "url": "http://link3", "commission": "7.9", "volume": 600, "commission_rate": "10"}],
+        "配件": [{"item_id": "4", "title": "帆布包", "zk_final_price": "39", "pict_url": "http://d.jpg", "url": "http://link4", "commission": "3.9", "volume": 500, "commission_rate": "10"}],
+    }
+    mock_text = '{"theme":"test","total_price":336,"color_palette":["白","黑"],"styling_note":"note","items":[{"category":"上装","item_id":"1","title":"衬衫","price":89,"image_url":"http://a.jpg","affiliate_url":"http://link1","commission":8.9,"reason":"适合"}]}'
+
+    with patch("agent.selector.anthropic.Anthropic") as MockClient:
+        mock_client = MagicMock()
+        MockClient.return_value = mock_client
+        mock_client.messages.create.return_value = MagicMock(
+            content=[MagicMock(text=mock_text)]
+        )
+        result = select_outfit(
+            candidates=candidates,
+            theme="梨形身材春季通勤穿搭",
+            style="简约",
+            budget=500,
+            season="春季",
+            body_type="梨形",
+        )
+
+    assert "items" in result
+    assert result["total_price"] == 336
