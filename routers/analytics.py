@@ -47,6 +47,7 @@ async def get_analytics(work_id: int, db: AsyncSession = Depends(get_db)):
             "comments": r.comments,
             "shares": r.shares,
             "saves": r.saves,
+            "click_through": r.click_through,
         }
         for r in rows
     ]
