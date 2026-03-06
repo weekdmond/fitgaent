@@ -1,0 +1,27 @@
+# Environment
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Alembic
+alembic/versions/*.pyc
+
+# OS
+.DS_Store
+
+# SDK zip archives
+*.zip
+taobao_sdk_raw/
+new_sdk_raw/
+
+# Images / screenshots
+*.png
+*.jpg
+*.jpeg

@@ -1,60 +1,39 @@
-import hashlib
-import time
-import requests
 import os
 from dotenv import load_dotenv
+from topsdk.client import TopApiClient
+from topsdk.ability370.request.taobao_tbk_dg_material_temporary_optional_request import (
+    TaobaoTbkDgMaterialTemporaryOptionalRequest,
+)
 
-load_dotenv()
+load_dotenv(override=True)
 
-TAOBAO_API_URL = "https://eco.taobao.com/router/rest"
-
-
-def sign(params: dict, app_secret: str) -> str:
-    sorted_params = sorted(params.items())
-    param_str = "".join(f"{k}{v}" for k, v in sorted_params)
-    sign_str = app_secret + param_str + app_secret
-    return hashlib.md5(sign_str.encode("utf-8")).hexdigest().upper()
+TAOBAO_GATEWAY = "https://eco.taobao.com/router/rest"
 
 
 class TaobaoClient:
     def __init__(self, app_key: str, app_secret: str, adzone_id: str, material_id: str = "2836"):
-        self.app_key = app_key
-        self.app_secret = app_secret
-        self.adzone_id = adzone_id
-        self.material_id = material_id
+        self.adzone_id = int(adzone_id)
+        self.material_id = int(material_id)
+        self._client = TopApiClient(
+            appkey=app_key,
+            app_sercet=app_secret,
+            top_gateway_url=TAOBAO_GATEWAY,
+        )
 
-    def _base_params(self, method: str) -> dict:
-        return {
-            "app_key": self.app_key,
-            "session": "",
-            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "format": "json",
-            "v": "2.0",
-            "sign_method": "md5",
-            "method": method,
-        }
-
-    def search_items(self, keyword: str, cat: str = "", page_size: int = 20, page_no: int = 1) -> list:
-        params = self._base_params("taobao.tbk.dg.item.get")
-        params.update({
-            "q": keyword,
-            "sort": "tk_total_sell_num_d30_desc",
-            "page_size": str(page_size),
-            "page_no": str(page_no),
-            "material_id": self.material_id,
-            "adzone_id": self.adzone_id,
-        })
-        if cat:
-            params["cat"] = cat
-        params["sign"] = sign(params, self.app_secret)
-
+    def search_items(self, keyword: str = "", cat: str = "", page_size: int = 20, page_no: int = 1) -> list:
+        req = TaobaoTbkDgMaterialTemporaryOptionalRequest(
+            adzone_id=self.adzone_id,
+            material_id=self.material_id,
+            page_size=page_size,
+            page_no=page_no,
+            sort="total_sales_des",
+            q=keyword if keyword else None,
+            cat=cat if cat else None,
+        )
         try:
-            resp = requests.get(TAOBAO_API_URL, params=params, timeout=10)
-            resp.raise_for_status()
-            data = resp.json()
-            items = data["tbk_dg_item_get_response"]["result"]["result_list"]["map_data"]
-            return items
-        except (KeyError, TypeError, ValueError, requests.RequestException):
+            resp = self._client.execute(req.get_api_name(), req.to_dict(), req.get_file_param_dict())
+            return resp["tbk_dg_material_temporary_optional_response"]["result"]["result_list"]["map_data"]
+        except Exception:
             return []
 
 
