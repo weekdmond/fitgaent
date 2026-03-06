@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Optional
 from datetime import datetime
 from sqlalchemy import Integer, Text, Numeric, TIMESTAMP, func, UniqueConstraint
@@ -13,7 +14,7 @@ class ProductPool(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     taobao_item_id: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     image_url: Mapped[Optional[str]] = mapped_column(Text)
     affiliate_url: Mapped[Optional[str]] = mapped_column(Text)
     commission_rate: Mapped[Optional[str]] = mapped_column(Text)
