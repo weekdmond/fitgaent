@@ -17,10 +17,11 @@ def sign(params: dict, app_secret: str) -> str:
 
 
 class TaobaoClient:
-    def __init__(self, app_key: str, app_secret: str, adzone_id: str):
+    def __init__(self, app_key: str, app_secret: str, adzone_id: str, material_id: str = "2836"):
         self.app_key = app_key
         self.app_secret = app_secret
         self.adzone_id = adzone_id
+        self.material_id = material_id
 
     def _base_params(self, method: str) -> dict:
         return {
@@ -40,21 +41,20 @@ class TaobaoClient:
             "sort": "tk_total_sell_num_d30_desc",
             "page_size": str(page_size),
             "page_no": str(page_no),
-            "material_id": "2836",
+            "material_id": self.material_id,
             "adzone_id": self.adzone_id,
         })
         if cat:
             params["cat"] = cat
         params["sign"] = sign(params, self.app_secret)
 
-        resp = requests.get(TAOBAO_API_URL, params=params, timeout=10)
-        data = resp.json()
         try:
-            items = (
-                data["tbk_dg_item_get_response"]["result"]["result_list"]["map_data"]
-            )
+            resp = requests.get(TAOBAO_API_URL, params=params, timeout=10)
+            resp.raise_for_status()
+            data = resp.json()
+            items = data["tbk_dg_item_get_response"]["result"]["result_list"]["map_data"]
             return items
-        except (KeyError, TypeError):
+        except (KeyError, TypeError, ValueError, requests.RequestException):
             return []
 
 
@@ -63,4 +63,5 @@ def get_client() -> TaobaoClient:
         app_key=os.getenv("APP_KEY", ""),
         app_secret=os.getenv("APP_SECRET", ""),
         adzone_id=os.getenv("ADZONE_ID", ""),
+        material_id=os.getenv("MATERIAL_ID", "2836"),
     )
