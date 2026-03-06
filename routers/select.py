@@ -23,6 +23,7 @@ class SelectRequest(BaseModel):
     budget: int = 500
     season: str = "春季"
     body_type: str = "梨形"
+    provider: str = "claude"
 
 
 @router.post("/select")
@@ -53,6 +54,7 @@ async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
             budget=req.budget,
             season=req.season,
             body_type=req.body_type,
+            provider=req.provider,
         )
     except Exception as e:
         from fastapi import HTTPException

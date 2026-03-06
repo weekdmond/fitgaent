@@ -4,6 +4,7 @@ sqlalchemy[asyncio]
 asyncpg
 alembic
 anthropic
+google-genai
 oss2
 python-dotenv
 requests
