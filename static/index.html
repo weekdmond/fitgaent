@@ -53,6 +53,7 @@
 
 <nav>
   <button class="active" onclick="showPage('select', this)">选品</button>
+  <button onclick="showPage('pool', this)">选品库</button>
   <button onclick="showPage('history', this)">历史</button>
   <button onclick="showPage('works', this)">作品</button>
   <button onclick="showPage('skills', this)">Skills</button>
@@ -101,6 +102,52 @@
     <button class="btn" id="btn-select" onclick="doSelect()">开始选品</button>
   </div>
   <div id="select-result"></div>
+</div>
+
+<!-- 选品库页 -->
+<div id="page-pool" class="page">
+  <div class="card">
+    <h2 style="margin-bottom:16px">从淘宝搜索商品</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end">
+      <div class="form-group" style="margin:0">
+        <label>搜索关键词</label>
+        <input id="pool-keyword" placeholder="梨形 上衣 显瘦" />
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>品类</label>
+        <select id="pool-category">
+          <option value="上装">上装</option>
+          <option value="下装">下装</option>
+          <option value="鞋子">鞋子</option>
+          <option value="配件">配件</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>最高价格（元）</label>
+        <input id="pool-max-price" type="number" placeholder="不限" />
+      </div>
+      <button class="btn" onclick="poolSearch()">搜索</button>
+    </div>
+  </div>
+
+  <div id="pool-search-result"></div>
+
+  <div style="margin-top:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3>候选品池</h3>
+      <div style="display:flex;gap:8px">
+        <select id="pool-filter-cat" onchange="loadPool()" style="width:auto;padding:8px">
+          <option value="">全部品类</option>
+          <option value="上装">上装</option>
+          <option value="下装">下装</option>
+          <option value="鞋子">鞋子</option>
+          <option value="配件">配件</option>
+        </select>
+        <button class="btn btn-outline" onclick="tagAll()">一键打标</button>
+      </div>
+    </div>
+    <div id="pool-list"><div class="loading">加载中...</div></div>
+  </div>
 </div>
 
 <!-- 历史页 -->
@@ -169,6 +216,7 @@ function showPage(name, btn) {
   if (name === 'works') loadWorks();
   if (name === 'skills') loadSkills();
   if (name === 'analytics') loadAnalytics();
+  if (name === 'pool') loadPool();
 }
 
 // ── 共用错误展示 ──
@@ -354,6 +402,138 @@ async function loadSkills() {
       '</div>'
     ).join('');
   } catch (e) { showError('skills-list', e.message); }
+}
+
+// ── 选品库 ──
+let poolSearchItems = [];
+
+async function poolSearch() {
+  const keyword = document.getElementById('pool-keyword').value.trim();
+  const category = document.getElementById('pool-category').value;
+  const maxPrice = document.getElementById('pool-max-price').value;
+  if (!keyword) return alert('请输入搜索关键词');
+
+  const el = document.getElementById('pool-search-result');
+  el.innerHTML = '<div class="loading">搜索中...</div>';
+
+  const body = { keyword, category, page_size: 20 };
+  if (maxPrice) body.max_price = parseFloat(maxPrice);
+
+  const resp = await fetch('/api/pool/search', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+  });
+  const data = await resp.json();
+  poolSearchItems = data.items || [];
+
+  if (!poolSearchItems.length) {
+    el.innerHTML = '<div class="loading">未找到商品</div>'; return;
+  }
+
+  el.innerHTML =
+    '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
+        '<span>找到 ' + poolSearchItems.length + ' 件商品</span>' +
+        '<button class="btn" onclick="importSelected()">导入勾选商品</button>' +
+      '</div>' +
+      '<div class="item-grid">' +
+        poolSearchItems.map(function(it, i) {
+          return '<div class="item-card">' +
+            '<img src="' + it.pict_url + '" onerror="this.style.display=\'none\'" />' +
+            '<div class="info">' +
+              '<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">' +
+                '<input type="checkbox" data-idx="' + i + '" checked style="margin-top:2px;width:auto" />' +
+                '<span class="title">' + it.title + '</span>' +
+              '</label>' +
+              '<div class="price">¥' + it.zk_final_price + '</div>' +
+              '<div style="font-size:12px;color:#888;margin-top:4px">' +
+                '佣金率 ' + it.commission_rate + '% · 销量 ' + it.volume +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+}
+
+async function importSelected() {
+  const checkboxes = document.querySelectorAll('#pool-search-result input[type=checkbox]:checked');
+  const category = document.getElementById('pool-category').value;
+  const keyword = document.getElementById('pool-keyword').value.trim();
+  const items = Array.from(checkboxes).map(function(cb) {
+    const it = poolSearchItems[parseInt(cb.dataset.idx)];
+    return {
+      taobao_item_id: it.item_id,
+      title: it.title,
+      price: parseFloat(it.zk_final_price),
+      image_url: it.pict_url,
+      affiliate_url: it.coupon_click_url,
+      commission_rate: it.commission_rate,
+      commission: it.commission,
+      category: category,
+      source_keyword: keyword,
+    };
+  });
+  if (!items.length) return alert('请勾选要导入的商品');
+  const resp = await fetch('/api/pool/import', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ items: items })
+  });
+  const data = await resp.json();
+  alert('导入 ' + data.imported + ' 件，跳过重复 ' + data.skipped + ' 件');
+  loadPool();
+}
+
+async function loadPool() {
+  const cat = document.getElementById('pool-filter-cat') ? document.getElementById('pool-filter-cat').value : '';
+  const url = '/api/pool' + (cat ? '?category=' + cat : '');
+  const resp = await fetch(url);
+  const items = await resp.json();
+  const el = document.getElementById('pool-list');
+
+  if (!items.length) {
+    el.innerHTML = '<div class="loading">池中暂无商品，请先搜索并导入</div>'; return;
+  }
+
+  el.innerHTML = '<div class="item-grid">' + items.map(function(it) {
+    const tagHtml = it.tags
+      ? Object.entries(it.tags).flatMap(function(e) {
+          return e[1].map(function(t) { return '<span class="tag">' + t + '</span>'; });
+        }).join('')
+      : '<span style="color:#aaa;font-size:12px">未打标</span>';
+    return '<div class="item-card">' +
+      '<img src="' + (it.image_url || '') + '" onerror="this.style.display=\'none\'" />' +
+      '<div class="info">' +
+        '<div class="cat">' + (it.category || '') + '</div>' +
+        '<div class="title">' + it.title + '</div>' +
+        '<div class="price">¥' + it.price + '</div>' +
+        '<div style="margin-top:6px">' + tagHtml + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:8px">' +
+          '<button class="btn btn-outline" style="flex:1;padding:6px" onclick="tagOne(' + it.id + ', this)">打标</button>' +
+          '<button class="btn btn-outline" style="flex:1;padding:6px;color:#c00;border-color:#c00" onclick="deletePoolItem(' + it.id + ')">删除</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('') + '</div>';
+}
+
+async function tagOne(id, btn) {
+  btn.disabled = true; btn.textContent = '打标中...';
+  await fetch('/api/pool/' + id + '/tag', { method: 'POST' });
+  loadPool();
+}
+
+async function tagAll() {
+  if (!confirm('对所有未打标商品调用本地大模型打标，可能需要几分钟，确认？')) return;
+  const resp = await fetch('/api/pool/tag-all', { method: 'POST' });
+  const data = await resp.json();
+  alert('已完成 ' + data.tagged + ' 件商品打标');
+  loadPool();
+}
+
+async function deletePoolItem(id) {
+  if (!confirm('确认从池中删除该商品？')) return;
+  await fetch('/api/pool/' + id, { method: 'DELETE' });
+  loadPool();
 }
 
 // ── 数据看板 ──
