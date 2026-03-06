@@ -5,11 +5,17 @@ import os
 
 from routers.select import router as select_router
 from routers.sessions import router as sessions_router
+from routers.skills import router as skills_router
+from routers.works import router as works_router
+from routers.analytics import router as analytics_router
 
 app = FastAPI(title="FitAgent")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.include_router(select_router)
 app.include_router(sessions_router)
+app.include_router(skills_router)
+app.include_router(works_router)
+app.include_router(analytics_router)
 
 
 @app.get("/")
