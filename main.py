@@ -30,3 +30,14 @@ async def root():
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+import os as _os
+
+@app.get("/{full_path:path}")
+async def spa_fallback(full_path: str):
+    """Serve React SPA for all non-API routes."""
+    dist_index = "static/dist/index.html"
+    if _os.path.exists(dist_index):
+        return FileResponse(dist_index)
+    return FileResponse("static/index.html")
