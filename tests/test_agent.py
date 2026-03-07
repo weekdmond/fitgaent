@@ -75,10 +75,13 @@ def test_select_outfit_returns_structured_result():
     with patch("agent.selector.anthropic.Anthropic") as MockClient:
         mock_client = MagicMock()
         MockClient.return_value = mock_client
-        mock_client.messages.create.return_value = MagicMock(
-            content=[MagicMock(text=mock_text)]
+        mock_message = MagicMock(
+            content=[MagicMock(text=mock_text)],
         )
-        result = select_outfit(
+        mock_message.usage.input_tokens = 100
+        mock_message.usage.output_tokens = 50
+        mock_client.messages.create.return_value = mock_message
+        result, usage = select_outfit(
             candidates=candidates,
             theme="梨形身材春季通勤穿搭",
             style="简约",
@@ -89,3 +92,5 @@ def test_select_outfit_returns_structured_result():
 
     assert "items" in result
     assert result["total_price"] == 336
+    assert usage["input_tokens"] == 100
+    assert usage["output_tokens"] == 50

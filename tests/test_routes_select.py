@@ -35,7 +35,8 @@ async def test_select_returns_result(client, db_session):
         ))
     await db_session.commit()
 
-    with patch("routers.select.select_outfit", return_value=MOCK_RESULT):
+    mock_usage = {"input_tokens": 100, "output_tokens": 50}
+    with patch("routers.select.select_outfit", return_value=(MOCK_RESULT, mock_usage)):
         response = await client.post("/api/select", json={
             "theme": "梨形身材春季通勤穿搭",
             "style": "简约",
@@ -83,7 +84,8 @@ async def test_select_from_pool(client, db_session):
                    "price": 99.0, "image_url": "", "affiliate_url": "",
                    "commission": 9.9, "reason": "适合梨形"}]
     }
-    with patch("routers.select.select_outfit", return_value=mock_result):
+    mock_usage = {"input_tokens": 100, "output_tokens": 50}
+    with patch("routers.select.select_outfit", return_value=(mock_result, mock_usage)):
         resp = await client.post("/api/select", json={
             "theme": "梨形春季简约穿搭", "budget": 500,
             "style": "简约", "season": "春季", "body_type": "梨形", "provider": "claude"

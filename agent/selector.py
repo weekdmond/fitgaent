@@ -23,23 +23,32 @@ def _strip_fences(text: str) -> str:
     return text
 
 
-def _call_claude(prompt: str) -> str:
+def _call_claude(prompt: str) -> tuple[str, dict]:
     client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
     message = client.messages.create(
         model="claude-sonnet-4-6",
         max_tokens=2048,
         messages=[{"role": "user", "content": prompt}],
     )
-    return message.content[0].text
+    usage = {
+        "input_tokens": message.usage.input_tokens,
+        "output_tokens": message.usage.output_tokens,
+    }
+    return message.content[0].text, usage
 
 
-def _call_gemini(prompt: str) -> str:
+def _call_gemini(prompt: str) -> tuple[str, dict]:
     client = genai.Client(api_key=os.getenv("GOOGLE_API_KEY"))
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=prompt,
     )
-    return response.text
+    meta = response.usage_metadata
+    usage = {
+        "input_tokens": getattr(meta, "prompt_token_count", 0) or 0,
+        "output_tokens": getattr(meta, "candidates_token_count", 0) or 0,
+    }
+    return response.text, usage
 
 
 def select_outfit(
@@ -50,7 +59,8 @@ def select_outfit(
     season: str,
     body_type: str,
     provider: str = "claude",
-) -> Dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, int]]:
+    """Returns (result_dict, usage_dict). usage_dict has input_tokens, output_tokens."""
     if provider not in PROVIDERS:
         raise ValueError(f"Unknown provider '{provider}'. Choose from: {PROVIDERS}")
 
@@ -64,10 +74,10 @@ def select_outfit(
         candidates_json=json.dumps(candidates, ensure_ascii=False, indent=2),
     )
 
-    text = _call_claude(prompt) if provider == "claude" else _call_gemini(prompt)
+    text, usage = _call_claude(prompt) if provider == "claude" else _call_gemini(prompt)
     text = _strip_fences(text)
 
     try:
-        return json.loads(text.strip())
+        return json.loads(text.strip()), usage
     except json.JSONDecodeError as e:
         raise ValueError(f"{provider} returned invalid JSON: {e}\nRaw response:\n{text}") from e

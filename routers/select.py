@@ -6,6 +6,7 @@ from typing import Optional
 
 from database import get_db
 from agent.selector import select_outfit
+from services.job_logger import log_job
 from models.session import Session
 from models.item import Item
 from models.product_pool import ProductPool
@@ -59,16 +60,21 @@ async def select(req: SelectRequest, db: AsyncSession = Depends(get_db)):
             detail="候选品池为空，请先在「选品库」页面从淘宝导入商品。",
         )
 
+    job_type = f"{req.provider}_select"
+    summary = f"选品：{req.theme}（{req.body_type}/{req.season}，预算¥{req.budget}）"
     try:
-        result = select_outfit(
-            candidates=candidates,
-            theme=req.theme,
-            style=req.style,
-            budget=req.budget,
-            season=req.season,
-            body_type=req.body_type,
-            provider=req.provider,
-        )
+        async with log_job(db, job_type, summary) as job_entry:
+            result, usage = select_outfit(
+                candidates=candidates,
+                theme=req.theme,
+                style=req.style,
+                budget=req.budget,
+                season=req.season,
+                body_type=req.body_type,
+                provider=req.provider,
+            )
+            job_entry.input_tokens = usage.get("input_tokens")
+            job_entry.output_tokens = usage.get("output_tokens")
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"AI selection failed: {str(e)}")
 
