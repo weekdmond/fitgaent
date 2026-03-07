@@ -50,3 +50,26 @@ async def test_pool_import_skips_duplicates(client):
     resp = await client.post("/api/pool/import", json={"items": [item]})
     assert resp.json()["imported"] == 0
     assert resp.json()["skipped"] == 1
+
+
+@pytest.mark.asyncio
+async def test_tag_all_returns_immediately(client):
+    """tag-all should return immediately without blocking"""
+    from unittest.mock import patch, AsyncMock
+    with patch("routers.pool.tag_product", new_callable=AsyncMock) as mock_tag:
+        mock_tag.return_value = {"style": [], "body_type": [], "season": [], "keywords": []}
+        resp = await client.post("/api/pool/tag-all")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "status" in data
+    assert "task_id" in data
+
+
+@pytest.mark.asyncio
+async def test_tag_progress_returns_status(client):
+    resp = await client.get("/api/pool/tag-progress")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "status" in data
+    assert "total" in data
+    assert "done" in data
