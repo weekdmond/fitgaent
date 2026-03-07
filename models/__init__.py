@@ -6,5 +6,6 @@ from .skill import Skill
 from .work import Work
 from .analytics import WorkAnalytics
 from .product_pool import ProductPool
+from .job_log import JobLog
 
-__all__ = ["Session", "Item", "Prompt", "Material", "Skill", "Work", "WorkAnalytics", "ProductPool"]
+__all__ = ["Session", "Item", "Prompt", "Material", "Skill", "Work", "WorkAnalytics", "ProductPool", "JobLog"]
