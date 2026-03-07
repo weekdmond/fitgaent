@@ -1,7 +1,7 @@
 from typing import List, Dict, Any
 
 
-def filter_items(items: List[Dict[str, Any]], max_price: float, min_volume: int = 500) -> List[Dict[str, Any]]:
+def filter_items(items: List[Dict[str, Any]], max_price: float, min_volume: int = 50) -> List[Dict[str, Any]]:
     result = []
     for item in items:
         try:
