@@ -9,6 +9,7 @@ from routers.skills import router as skills_router
 from routers.works import router as works_router
 from routers.analytics import router as analytics_router
 from routers.pool import router as pool_router
+from routers.jobs import router as jobs_router
 
 app = FastAPI(title="FitAgent")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -18,6 +19,7 @@ app.include_router(skills_router)
 app.include_router(works_router)
 app.include_router(analytics_router)
 app.include_router(pool_router)
+app.include_router(jobs_router)
 
 
 @app.get("/")
